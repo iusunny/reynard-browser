@@ -61,7 +61,8 @@ final class BookmarkStore {
         static let rootFolderTitle = "Bookmarks"
         static let favoritesFolderGUID = "favorites___"
         static let favoritesFolderTitle = "Favorites"
-    }    private static let defaultFavoriteBookmarks: [(title: String, urlString: String)] = [
+    }
+        private static let defaultFavoriteBookmarks: [(title: String, urlString: String)] = [
         ("Muse", "https://muse.ai"),
         ("Google", "https://www.google.com/"),
         ("Facebook", "https://facebook.com/"),
