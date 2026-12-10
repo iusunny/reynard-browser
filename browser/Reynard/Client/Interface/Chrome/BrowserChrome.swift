@@ -891,7 +891,7 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
             actionBar.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
         topToolbar.extendBackground(to: tabBar.bottomAnchor)
-        bottomToolbar.configureTopAnchor(to: safeAreaLayoutGuide.bottomAnchor)
+        bottomToolbar.configureTopAnchor(to: safeAreaLayoutGuide.bottomAnchor, bottomAnchor: bottomAnchor)
     }
     
     private func configureOverlayDismissGesture() {
