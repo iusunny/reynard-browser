@@ -11,6 +11,7 @@ import UIKit
 final class BottomToolbar: UIView {
     private enum UX {
         static let bottomToolbarStandardContentHeight: CGFloat = 94
+        static let bottomToolbarHiddenContentHeight: CGFloat = 0
         static let bottomToolbarCompactContentHeight: CGFloat = 44
         static let bottomToolbarButtonStackHeight: CGFloat = 30
         static let bottomToolbarButtonStackBottomInset: CGFloat = 5
@@ -28,7 +29,7 @@ final class BottomToolbar: UIView {
     }
     
     enum LayoutState {
-        case hidden
+        case hidden // fully hidden, takes no space
         case collapsed // visually hidden but still takes up space
         case standard
         case compact
@@ -90,6 +91,7 @@ final class BottomToolbar: UIView {
     }()
     
     private var topConstraint: NSLayoutConstraint!
+    private var hiddenTopConstraint: NSLayoutConstraint?
     private var contentHeightConstraint: NSLayoutConstraint!
     private var standardButtonsBottomConstraint: NSLayoutConstraint!
     private var compactButtonsTopConstraint: NSLayoutConstraint!
@@ -121,8 +123,10 @@ final class BottomToolbar: UIView {
     
     // MARK: - Layout
     
-    func configureTopAnchor(to safeAreaBottomAnchor: NSLayoutYAxisAnchor) {
+    func configureTopAnchor(to safeAreaBottomAnchor: NSLayoutYAxisAnchor, bottomAnchor: NSLayoutYAxisAnchor) {
         topConstraint = topAnchor.constraint(equalTo: safeAreaBottomAnchor, constant: -UX.bottomToolbarStandardContentHeight)
+        hiddenTopConstraint = topAnchor.constraint(equalTo: bottomAnchor, constant: 0)
+        hiddenTopConstraint?.isActive = false
         topConstraint.isActive = true
     }
     
@@ -173,14 +177,23 @@ final class BottomToolbar: UIView {
     func apply(state: LayoutState, hidesButtons: Bool) {
         let contentHeight: CGFloat
         switch state {
-        case .hidden, .standard:
-            contentHeight = UX.bottomToolbarStandardContentHeight
+        case .hidden:
+case .standard:
+            contentHeight = UX.bottomToolbarHiddenContentHeight
+                        contentHeight = UX.bottomToolbarStandardContentHeight
         case .collapsed, .compact:
             contentHeight = UX.bottomToolbarCompactContentHeight
         }
         
         UIView.performWithoutAnimation {
             topConstraint.constant = -contentHeight
+            if state == .hidden {
+                topConstraint.isActive = false
+                hiddenTopConstraint?.isActive = true
+            } else {
+                hiddenTopConstraint?.isActive = false
+                topConstraint.isActive = true
+            }
             contentHeightConstraint.constant = contentHeight
             isHidden = state == .hidden || state == .collapsed
             
