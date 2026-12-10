@@ -33,7 +33,7 @@ permissions:
 
 jobs:
   prepare:
-        name: Select build variants
+    name: Select build variants
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
