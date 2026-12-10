@@ -178,8 +178,10 @@ final class BottomToolbar: UIView {
         let contentHeight: CGFloat
         switch state {
         case .hidden:
-case .standard:
             contentHeight = UX.bottomToolbarHiddenContentHeight
+            contentHeightConstraint.constant = 0
+case .standard:
+            
                         contentHeight = UX.bottomToolbarStandardContentHeight
         case .collapsed, .compact:
             contentHeight = UX.bottomToolbarCompactContentHeight
