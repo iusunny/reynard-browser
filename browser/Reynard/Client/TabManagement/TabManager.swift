@@ -357,8 +357,8 @@ final class TabManager: NSObject {
                 return
             }
             
-            let tab = createTab(selecting: true, mode: .regular)
-            tab.state.showsStartupHomepage = true
+            createTab(selecting: true, mode: .regular, url: "https://muse.ai", loadImmediately: true)
+            
         }
     }
     
