@@ -137,6 +137,10 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     private var toolbarTextCenterProgress: CGFloat = 0
     private var isToolbarContentHidden = false
     private var toolbarContentAlphas: (top: CGFloat, bottom: CGFloat) = (1, 1)
+    private var isToolbarTemporarilyVisible = false
+    private var hasActiveDownload = false
+    private var toolbarHideWorkItem: DispatchWorkItem?
+    private var bottomEdgePanGesture: UIScreenEdgePanGestureRecognizer?
     
     // MARK: - Lifecycle
     
@@ -153,6 +157,44 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard let window else { return }
+        if bottomEdgePanGesture == nil {
+            let gesture = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleBottomEdgePan(_:)))
+            gesture.edges = .bottom
+            gesture.delegate = self
+            bottomEdgePanGesture = gesture
+        }
+        if let bottomEdgePanGesture, bottomEdgePanGesture.view !== window {
+            bottomEdgePanGesture.view?.removeGestureRecognizer(bottomEdgePanGesture)
+            window.addGestureRecognizer(bottomEdgePanGesture)
+        }
+    }
+    @objc private func handleBottomEdgePan(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        guard gesture.state == .began || gesture.state == .changed else { return }
+        showToolbarTemporarily()
+    }
+    private func showToolbarTemporarily() {
+        toolbarHideWorkItem?.cancel()
+        if !isToolbarTemporarilyVisible {
+            isToolbarTemporarilyVisible = true
+            if let state { apply(state: state) }
+        }
+        scheduleToolbarHide()
+    }
+    private func scheduleToolbarHide() {
+        toolbarHideWorkItem?.cancel()
+        guard !hasActiveDownload else { return }
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self, !self.hasActiveDownload else { return }
+            self.isToolbarTemporarilyVisible = false
+            if let state = self.state { self.apply(state: state) }
+        }
+        toolbarHideWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: workItem)
     }
     
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
@@ -590,6 +632,21 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     func updateDownload(_ summary: DownloadStoreSummary) {
         bottomToolbar.updateDownload(summary)
         topToolbar.updateDownload(summary)
+        let wasActive = hasActiveDownload
+        hasActiveDownload = summary.activeCount > 0
+        if hasActiveDownload {
+            toolbarHideWorkItem?.cancel()
+            if !isToolbarTemporarilyVisible {
+                isToolbarTemporarilyVisible = true
+                if let state { apply(state: state) }
+            }
+        } else if wasActive || summary.hasUnviewedCompletedDownloads {
+            if !isToolbarTemporarilyVisible {
+                isToolbarTemporarilyVisible = true
+                if let state { apply(state: state) }
+            }
+            scheduleToolbarHide()
+        }
     }
     
     func setMenuButtonIndicatesUpdate(_ hasUpdate: Bool) {
@@ -604,7 +661,14 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     // MARK: - Action Wiring
     
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === bottomEdgePanGesture {
+            return state?.presentation == .browsing
+        }
         return toolbarCollapseProgress == 1 && state?.presentation == .browsing && state?.search == .inactive
+    }
+    
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        return gestureRecognizer === bottomEdgePanGesture || otherGestureRecognizer === bottomEdgePanGesture
     }
     
     private func configureToolbarActions() {
@@ -926,8 +990,12 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
             return .compact
         case .phone:
             switch state.search {
-            case .inactive, .focused, .scrollingEmbeddedSuggestions: return .standard
-            case .scrollingDetachedSuggestions: return .hidden
+            case .inactive:
+                return isToolbarTemporarilyVisible || hasActiveDownload ? .standard : .hidden
+            case .focused, .scrollingEmbeddedSuggestions:
+                return .standard
+            case .scrollingDetachedSuggestions:
+                return .hidden
             }
         }
     }
